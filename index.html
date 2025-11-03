@@ -526,11 +526,29 @@
             background: #3949ab;
         }
 
-        /* Style pour bouton preset sélectionné (sauf Réinitialiser) */
-        .preset-btn.preset-selected {
-            border: 3px solid #ffeb3b; /* jaune */
-            box-shadow: 0 0 10px rgba(255,235,59,0.35);
-            background: #1f2b7a;
+        .calc-method-toggle {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .calc-method-toggle label {
+            padding: 12px 25px;
+            border: 2px solid #c5cae9;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            background-color: #f8f9fa;
+        }
+        .calc-method-toggle input[type="radio"] {
+            display: none;
+        }
+        .calc-method-toggle input[type="radio"]:checked + span {
+            color: #1a237e;
+            border: 3px solid #ffeb3b; /* Contour jaune vif */
+            background-color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
 
         /* Style pour bouton preset sélectionné (sauf Réinitialiser) */
@@ -642,6 +660,10 @@
         <!-- Plage de temps (anciennement Configuration Générale) -->
         <div class="config-section">
             <h2 class="section-title">⚙️ Plage de temps</h2>
+            <div class="info-box" style="font-size: 0.9em; padding: 10px; margin-top: -10px; margin-bottom: 25px; background: #e8eaf6; border-left-color: #3949ab;">
+                ( A régler uniquement si vous souhaitez utiliser la méthode de calcul "Planning Horaire" )
+            </div>
+
             
             <div class="input-group">
                 <label>Durée moyenne d'un appel (minutes)</label>
@@ -660,25 +682,48 @@
         </div>
         
         <div class="config-section" id="planningSection">
-            <h2 class="section-title">📅 Planning des Utilisateurs Simultanés</h2>
-            <div class="info-box">
-                <strong>💡 Astuce:</strong> Définissez le nombre moyen d'utilisateurs simultanés pour chaque heure de chaque jour. Le plan STARTER est limité à 2, mais vous pouvez simuler un besoin plus élevé pour évaluer le passage au plan PROMAX.
+            <h2 class="section-title">📅 Méthode de Calcul</h2>
+
+            <div class="calc-method-toggle">
+                <label>
+                    <input type="radio" name="calcMethod" value="hourly" checked onchange="toggleCalcMethod(this.value)" id="method-hourly">
+                    <span for="method-hourly">📅 Planning Horaire</span>
+                </label>
+                <label>
+                    <input type="radio" name="calcMethod" value="volume" onchange="toggleCalcMethod(this.value)" id="method-volume">
+                    <span for="method-volume">📊 Volume d'Appels</span>
+                </label>
             </div>
+
+            <p style="text-align: center; color: #dc2626; font-weight: 600; font-size: 0.9em; margin-top: -30px; margin-bottom: 25px;">
+                SELECTIONNER LA METHODE DE CALCUL
+            </p>
 
             <div class="toggle-checkbox">
                 <input type="checkbox" id="enableWeeklyMode" onchange="toggleWeeklyMode()">
                 <label for="enableWeeklyMode">📆 Activer le mode 4 semaines (planning détaillé)</label>
             </div>
 
-            <div class="toggle-presets">
-                <button class="preset-btn" data-preset="standard" onclick="applyPreset('standard')">📊 Standard</button>
-                <button class="preset-btn" data-preset="callcenter" onclick="applyPreset('callcenter')">📞 Call Center</button>
-                <button class="preset-btn" data-preset="support" onclick="applyPreset('support')">🔧 Support 24/7</button>
-                <button class="preset-btn" data-preset="commerce" onclick="applyPreset('commerce')">🛒 E-Commerce</button>
-                <button class="preset-btn" data-preset="zero" onclick="applyPresetToAllWeeks('zero')">🔄 Réinitialiser</button>
+            <div id="hourlyPlanningContainer" style="margin-top: 20px;">
+                <h3 style="color: #3949ab; margin-bottom: 15px;">Planning par Utilisateurs Simultanés</h3>
+                <div class="info-box">
+                    <strong>💡 Astuce:</strong> Définissez le nombre d'utilisateurs simultanés pour chaque heure. Idéal pour une estimation basée sur l'activité en temps réel.
+                </div>
+                <div class="toggle-presets">
+                    <button class="preset-btn" data-preset="standard" onclick="applyPreset('standard')">📊 Standard</button>
+                    <button class="preset-btn" data-preset="callcenter" onclick="applyPreset('callcenter')">📞 Call Center</button>
+                    <button class="preset-btn" data-preset="support" onclick="applyPreset('support')">🔧 Support 24/7</button>
+                    <button class="preset-btn" data-preset="commerce" onclick="applyPreset('commerce')">🛒 E-Commerce</button>
+                    <button class="preset-btn" data-preset="zero" onclick="applyPresetToAllWeeks('zero')">🔄 Réinitialiser</button>
+                </div>
+                <div id="scheduleContainer" class="schedule-container"></div>
             </div>
 
-            <div id="scheduleContainer" class="schedule-container"></div>
+            <div id="volumePlanningContainer" style="display: none; margin-top: 20px;">
+                <h3 style="color: #3949ab; margin-bottom: 15px;">Planning par Volume d'Appels</h3>
+                <div class="info-box"><strong>💡 Astuce:</strong> Entrez directement le nombre d'appels et leur durée moyenne pour jusqu'à 5 campagnes ou types d'appels différents. Idéal pour une estimation rapide.</div>
+                <div id="volumeContainer" class="schedule-container" style="margin-top: 20px;"></div>
+            </div>
         </div>
 
         <div class="calculate-container">
@@ -741,6 +786,7 @@
 
     // Initialisation de l'interface
     function initializeSchedule() {
+        // Planning Horaire
         const container = document.getElementById('scheduleContainer');
         container.innerHTML = '';
 
@@ -775,6 +821,55 @@
             });
 
             container.appendChild(scheduleDiv);
+        }
+
+        // Planning par Volume
+        const volumeContainer = document.getElementById('volumeContainer');
+        volumeContainer.innerHTML = '';
+        const weeks = weeklyModeEnabled ? 4 : 1;
+
+        for (let week = 1; week <= weeks; week++) {
+            const weekContainer = document.createElement('div');
+            weekContainer.className = 'week-container';
+            
+            if (weeklyModeEnabled) {
+                const weekTitle = document.createElement('div');
+                weekTitle.className = 'week-title';
+                weekTitle.textContent = `Volume d'appels - Semaine ${week}`;
+                weekContainer.appendChild(weekTitle);
+            }
+
+            const table = document.createElement('table');
+            table.className = 'hourly-table'; // Réutilisation du style de tableau
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>Type d'appel</th>
+                        <th>Nombre d'Appels</th>
+                        <th>Durée Moyenne (min)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                ${[...Array(5)].map((_, i) => `
+                    <tr>
+                        <td>Type d'appel ${i + 1}</td>
+                        <td><input type="number" class="hour-input" id="vol_w${week}_calls_${i}" placeholder="ex: 1000" min="0"></td>
+                        <td><input type="number" class="hour-input" id="vol_w${week}_duration_${i}" placeholder="ex: 5" min="0"></td>
+                    </tr>
+                `).join('')}
+                </tbody>
+            `;
+            weekContainer.appendChild(table);
+            volumeContainer.appendChild(weekContainer);
+        }
+    }
+
+    function toggleCalcMethod(method) {
+        document.getElementById('hourlyPlanningContainer').style.display = (method === 'hourly') ? 'block' : 'none';
+        document.getElementById('volumePlanningContainer').style.display = (method === 'volume') ? 'block' : 'none';
+        
+        if (document.getElementById('results').classList.contains('show')) {
+            calculateCosts();
         }
     }
 
@@ -916,40 +1011,60 @@
     }
 
         function calculateCosts() {
-            let callDuration = parseFloat(document.getElementById('callDuration').value) || 3;
-            let workingDays = parseInt(document.getElementById('workingDays').value) || 22;
-            let defaultPauseTime = parseInt(document.getElementById('defaultPauseTime').value) || 50;
+            const activeMethod = document.querySelector('input[name="calcMethod"]:checked').value;
+            let totalMinutes = 0;
+            let monthlyCalls = 0;
 
-            let totalCalls = 0;
-            let hourlyData = [];
+            if (activeMethod === 'hourly') {
+                let callDuration = parseFloat(document.getElementById('callDuration').value) || 3;
+                let workingDays = parseInt(document.getElementById('workingDays').value) || 22;
+                let defaultPauseTime = parseInt(document.getElementById('defaultPauseTime').value) || 50;
 
-            const weeksToProcess = weeklyModeEnabled ? 4 : 1;
-            for (let week = 1; week <= weeksToProcess; week++) {
-                for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
-                    for (let hour = 0; hour < 24; hour++) {
-                        const prefix = weeklyModeEnabled ? `w${week}_` : '';
-                        const element = document.getElementById(`${prefix}day${dayIndex}_hour${hour}`);
-                        const users = element ? parseInt(element.value) || 0 : 0;
-                        const effectiveMinutes = 60 * (1 - (defaultPauseTime / 100));
-                        const callsPerHour = users * (effectiveMinutes / callDuration);
-                        hourlyData.push({ callsPerHour: callsPerHour, dayIndex: dayIndex });
+                let hourlyData = [];
+                const weeksToProcess = weeklyModeEnabled ? 4 : 1;
+                for (let week = 1; week <= weeksToProcess; week++) {
+                    for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+                        for (let hour = 0; hour < 24; hour++) {
+                            const prefix = weeklyModeEnabled ? `w${week}_` : '';
+                            const element = document.getElementById(`${prefix}day${dayIndex}_hour${hour}`);
+                            const users = element ? parseInt(element.value) || 0 : 0;
+                            const effectiveMinutes = 60 * (1 - (defaultPauseTime / 100));
+                            const callsPerHour = users * (effectiveMinutes / callDuration);
+                            hourlyData.push({ callsPerHour: callsPerHour, dayIndex: dayIndex });
+                        }
                     }
                 }
-            }
 
-            let monthlyCalls = 0;
-            if (weeklyModeEnabled) {
-                hourlyData.forEach(slot => { monthlyCalls += slot.callsPerHour; });
+                if (weeklyModeEnabled) {
+                    hourlyData.forEach(slot => { monthlyCalls += slot.callsPerHour; });
+                } else {
+                    const weeksPerMonth = workingDays / 5;
+                    hourlyData.forEach(slot => {
+                        monthlyCalls += slot.callsPerHour * weeksPerMonth;
+                    });
+                }
+                totalMinutes = monthlyCalls * callDuration;
+
             } else {
-                const weeksPerMonth = workingDays / 5;
-                hourlyData.forEach(slot => {
-                    const isWeekend = slot.dayIndex >= 5;
-                    const multiplier = isWeekend ? (weeksPerMonth / 7 * 2) : (weeksPerMonth / 7 * 5);
-                    monthlyCalls += slot.callsPerHour * weeksPerMonth;
-                });
+                // Méthode par Volume d'appels
+                const weeksToProcess = weeklyModeEnabled ? 4 : 1;
+                let totalWeeklyMinutes = 0;
+                let totalWeeklyCalls = 0;
+
+                for (let week = 1; week <= weeksToProcess; week++) {
+                    for (let i = 0; i < 5; i++) {
+                        const numCalls = parseInt(document.getElementById(`vol_w${week}_calls_${i}`).value) || 0;
+                        const duration = parseFloat(document.getElementById(`vol_w${week}_duration_${i}`).value) || 0;
+                        totalWeeklyCalls += numCalls;
+                        totalWeeklyMinutes += numCalls * duration;
+                    }
+                }
+                
+                const multiplier = weeklyModeEnabled ? 1 : 4.33; // 4.33 semaines par mois
+                totalMinutes = totalWeeklyMinutes * multiplier;
+                monthlyCalls = totalWeeklyCalls * multiplier;
             }
 
-            const totalMinutes = monthlyCalls * callDuration;
             const variableCost = totalMinutes * COST_PER_MINUTE;
             const totalCost = variableCost + MONTHLY_FEE;
 
